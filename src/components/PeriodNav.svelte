@@ -315,7 +315,7 @@
   }
   .fill {
     width: 100%;
-    background: var(--accent);
+    background: var(--accent-grad);
     opacity: 0.85;
     border-radius: 2px 2px 0 0;
     min-height: 1px;

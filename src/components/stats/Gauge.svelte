@@ -1,10 +1,19 @@
 <script>
-  // Arc gauge: value 0–1, big label in the middle, title and caption below
+  // Arc gauge: value 0–1 (the label may go beyond), big label in the middle, title and caption below.
+  // The arc and the label move together, on the same spring.
   import { arc as d3arc } from 'd3';
-  import { Tween } from 'svelte/motion';
-  import { cubicOut } from 'svelte/easing';
+  import { counter } from '../../lib/motion.svelte.js';
 
-  let { value, label, title, caption, onclick = null, on = false, hint = '' } = $props();
+  let {
+    value,
+    format = (x) => Math.round(100 * x) + '%',
+    title,
+    caption,
+    delay = 0,
+    onclick = null,
+    on = false,
+    hint = '',
+  } = $props();
 
   const size = 110,
     r = 44,
@@ -15,10 +24,9 @@
     .innerRadius(r - sw / 2)
     .outerRadius(r + sw / 2)
     .cornerRadius(sw / 2);
-  const v = new Tween(0, { duration: 700, easing: cubicOut });
-  $effect(() => {
-    v.target = Math.max(0, Math.min(1, value));
-  });
+  // svelte-ignore state_referenced_locally
+  const v = counter(() => value, { delay, stiffness: 0.06, damping: 0.5, precision: 0.0005 });
+  const fill = $derived(Math.max(0, Math.min(1, v.current)));
 </script>
 
 <svelte:element
@@ -34,11 +42,11 @@
   <svg viewBox="0 0 {size} {size * 0.9}" aria-hidden="true">
     <g transform="translate({size / 2},{size / 2})">
       <path d={arc({ startAngle: a0, endAngle: a1 })} fill="rgba(255,255,255,.07)" />
-      {#if v.current > 0}<path
-          d={arc({ startAngle: a0, endAngle: a0 + (a1 - a0) * v.current })}
+      {#if fill > 0}<path
+          d={arc({ startAngle: a0, endAngle: a0 + (a1 - a0) * fill })}
           fill="var(--g2)"
         />{/if}
-      <text class="val" text-anchor="middle" y="6">{label}</text>
+      <text class="val" text-anchor="middle" y="6">{format(v.current)}</text>
     </g>
   </svg>
   <span class="text">

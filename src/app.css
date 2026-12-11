@@ -18,6 +18,15 @@
   --g2: #ff6a2b;
   --g3: #ffb38a;
   --g0: #4a2414; /* lowest calendar value, still distinct from an empty cell */
+  /* chart bars: the colour on top, darker by --grad-depth % at the base (0: flat colour) */
+  --grad-depth: 10;
+  --accent-grad: linear-gradient(
+    to bottom,
+    var(--accent),
+    color-mix(in srgb, var(--accent), #000 calc(var(--grad-depth) * 1%))
+  );
+  /* entrances: fast start, long soft landing, no overshoot */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 * {
   box-sizing: border-box;
@@ -69,6 +78,7 @@ body {
   left: 372px;
   width: 320px;
   z-index: 3;
+  transform-origin: 0 0; /* opens out of the side panel */
 }
 
 /* Phones: every panel is a sheet sliding from the bottom (behaviour in lib/sheet.js).
@@ -136,6 +146,28 @@ body {
   body .maplibregl-ctrl-bottom-right,
   body .maplibregl-ctrl-bottom-left {
     bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+}
+/* Staggered entrance: class="rise" style="--d: 80ms" */
+.rise {
+  animation: rise 0.5s var(--ease) backwards;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise {
+    animation-name: fade;
+    animation-duration: 0.2s;
   }
 }
 @keyframes sheet-in {

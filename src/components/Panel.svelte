@@ -14,6 +14,7 @@
   import SportIcon from './ui/SportIcon.svelte';
   import PeriodNav from './PeriodNav.svelte';
   import Places from './Places.svelte';
+  import Count from './ui/Count.svelte';
 
   const s = app.settings;
   // On phones the panel is a bottom sheet: collapsed it only shows its header, ready for the thumb
@@ -115,8 +116,8 @@
 
   <div class="body">
     <div class="totals">
-      <div><b>{nf(app.sel.length)}</b><span>runs</span></div>
-      <div><b>{nf(km)}</b><span>km</span></div>
+      <div><b><Count value={app.sel.length} format={nf} /></b><span>runs</span></div>
+      <div><b><Count value={km} format={nf} /></b><span>km</span></div>
     </div>
 
     <div class="label"><span>Basemap</span></div>

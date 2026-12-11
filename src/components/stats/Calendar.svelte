@@ -50,8 +50,14 @@
     draw(y, data, scopeOf(dA, dB));
   });
 
+  // Rebuilt when the year changes: it sweeps in, from the side it comes from. Otherwise the cells
+  // are kept, so their colour and opacity glide (CSS transitions) and a resize only moves them.
+  let shown = null;
+
   function draw(calYear, data, sc) {
-    select(el).selectAll('*').remove();
+    const rebuilt = calYear !== shown,
+      back = shown != null && calYear < shown;
+    if (rebuilt) select(el).selectAll('*').remove();
     const byDay = rollup(
       data.filter((r) => r.year === calYear),
       (v) => v,
@@ -63,15 +69,22 @@
     // The calendar fills its card: cells follow the width (cw) and the height (ch);
     // rows may be up to 1.6× taller than wide (beyond that cells look like bars: centred instead)
     const m = { t: 14, l: 22 };
-    const weeks = timeMonday.count(timeMonday.floor(start), end) + 1;
+    const week0 = timeMonday.floor(start),
+      wk = (d) => timeMonday.count(week0, d);
+    const weeks = wk(end) + 1;
     const cw = Math.max(6, Math.floor((W - m.l) / weeks));
     const ch = Math.max(6, Math.min(Math.round(cw * 1.6), Math.floor((H - m.t) / 7)));
     const h = m.t + ch * 7;
     const svg = select(el)
-      .append('svg')
+      .selectAll('svg')
+      .data([0])
+      .join('svg')
       .attr('width', W)
       .attr('height', h)
       .style('top', Math.max(0, (H - h) / 2) + 'px');
+    if (rebuilt) svg.attr('class', 'intro').style('--wait', shown == null ? '200ms' : '0ms');
+    shown = calYear;
+    svg.selectAll('text').remove();
     const maxKm = Math.max(10, d3max([...byDay.values()], (v) => sum(v, (r) => r.km)) || 0);
     const color = scaleSequential(
       interpolateRgbBasis([
@@ -80,7 +93,7 @@
         shade(app.settings.accent, '--g3'),
       ]),
     ).domain([0, maxKm]);
-    const wk = (d) => timeMonday.count(timeMonday.floor(start), d);
+    const muted = css('--muted');
     const dow = (d) => (d.getDay() + 6) % 7;
 
     ['Mon', '', 'Wed', '', 'Fri', '', 'Sun'].forEach(
@@ -91,7 +104,7 @@
           .attr('class', 'axis')
           .attr('x', 0)
           .attr('y', m.t + i * ch + ch / 2 + 3)
-          .attr('fill', css('--muted'))
+          .attr('fill', muted)
           .attr('font-size', 9)
           .text(t),
     );
@@ -110,12 +123,17 @@
     // outside the selected month, cells fade out
     const dim = (d) => selMonth && d.getMonth() + 1 !== selMonth;
 
-    svg
-      .append('g')
+    const cells = svg
+      .selectAll('g')
+      .data([0])
+      .join('g')
       .selectAll('rect')
       .data(days)
       .join('rect')
-      .attr('class', 'day')
+      .attr('class', 'day');
+    // rank in the entrance wave
+    if (rebuilt) cells.style('--w', (d) => (back ? weeks - 1 - wk(d) : wk(d)));
+    cells
       .attr('x', (d) => m.l + wk(d) * cw)
       .attr('y', (d) => m.t + dow(d) * ch)
       .attr('width', cw - 2)
@@ -142,7 +160,7 @@
   }
 </script>
 
-<article class="card cal">
+<article class="card cal rise" style="--d: 160ms">
   <div class="card-h">
     <h3>Calendar</h3>
     <span class="hint">Click a day: its route on the map, its month in the stats</span>
@@ -193,6 +211,25 @@
   }
   .chart :global(rect.day) {
     cursor: pointer;
+    transition:
+      opacity 0.3s ease,
+      fill 0.3s ease;
+  }
+  /* week after week; `backwards` hands the cell back to its own opacity once it's in.
+     Only when motion is welcome: otherwise the cells are simply there. */
+  @media (prefers-reduced-motion: no-preference) {
+    .chart :global(svg.intro rect.day) {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: cell-in 0.45s var(--ease) backwards;
+      animation-delay: calc(var(--wait, 0ms) + var(--w) * 7ms);
+    }
+  }
+  @keyframes cell-in {
+    from {
+      opacity: 0;
+      transform: scale(0.4);
+    }
   }
   .chart :global(rect.day:hover) {
     stroke: #fff;

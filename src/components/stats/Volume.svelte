@@ -2,13 +2,23 @@
   // Volume: distance per year → per month → per day. Clicking a bar drills down.
   // Adds selection.transition(): imported for its side effect, which the production bundle would drop
   import 'd3-transition';
-  import { scaleBand, scaleLinear, axisLeft, axisBottom, select, sum, max as d3max, easeCubicOut } from 'd3';
+  import {
+    scaleBand,
+    scaleLinear,
+    axisLeft,
+    axisBottom,
+    select,
+    sum,
+    max as d3max,
+    interpolateNumber,
+  } from 'd3';
   import { app } from '../../lib/app.svelte.js';
   import { LOCALE } from '../../lib/config.js';
   import { nf, plural, daysIn, monthName, yearRange, monthRange, runTip } from '../../lib/format.js';
   import { scopeOf } from '../../lib/period.js';
-  import { css, shade } from '../../lib/colors.js';
+  import { css, shade, mix } from '../../lib/colors.js';
   import { showTip, hideTip } from '../../lib/tooltip.svelte.js';
+  import { reduced, springOut } from '../../lib/motion.svelte.js';
 
   let el;
   let W = $state(0),
@@ -70,8 +80,14 @@
     draw(bins, s);
   });
 
+  // The chart is built once, then updated: bars move from where they are to their new height.
+  // A new level (drill down / up) brings its bars in one after the other; a resize doesn't animate.
+  const DUR = 550;
+  let svg,
+    lastLevel = null,
+    lastSize = '';
+
   function draw(bins, s) {
-    select(el).selectAll('*').remove();
     const m = { t: 14, r: 4, b: 18, l: 34 };
     const x = scaleBand()
       .domain(bins.map((b) => b.key))
@@ -81,86 +97,150 @@
       .domain([0, d3max(bins, (b) => b.km) || 1])
       .nice(4)
       .range([H - m.b, m.t]);
-    const svg = select(el).append('svg').attr('width', W).attr('height', H);
+
+    const first = !svg;
+    const level = [s.level, s.y, s.m].join(),
+      size = `${W}x${H}`;
+    const fresh = level !== lastLevel;
+    const still = reduced() || (!fresh && size !== lastSize);
+    lastLevel = level;
+    lastSize = size;
+    const move = (sel) => (still ? sel.interrupt() : sel.transition().duration(DUR).ease(springOut));
+    const muted = css('--muted');
+
+    if (first) {
+      svg = select(el).append('svg');
+      for (const c of ['grid', 'axis y', 'axis x', 'bars', 'vals', 'hits']) svg.append('g').attr('class', c);
+      const grad = svg
+        .append('defs')
+        .append('linearGradient')
+        .attr('id', 'vol-grad')
+        .attr('x1', 0)
+        .attr('y1', 0)
+        .attr('x2', 0)
+        .attr('y2', 1);
+      grad.append('stop').attr('offset', 0);
+      grad.append('stop').attr('offset', 1);
+      svg.append('text').attr('class', 'unit').attr('text-anchor', 'end').attr('font-size', 9).text('km');
+    }
+    svg.attr('width', W).attr('height', H);
+    // bar gradient: the interface colour on top, deepening towards the base (--grad-depth, app.css)
+    const c = shade(app.settings.accent, '--g2');
     svg
-      .append('g')
-      .attr('class', 'grid')
-      .attr('transform', `translate(${m.l},0)`)
-      .call(
-        axisLeft(y)
-          .ticks(4)
-          .tickSize(-(W - m.l - m.r))
-          .tickFormat(''),
-      );
+      .selectAll('#vol-grad stop')
+      .data([c, mix(c, '#000000', (+css('--grad-depth') || 0) / 100)])
+      .attr('stop-color', (v) => v);
     svg
-      .append('g')
-      .attr('class', 'axis')
-      .attr('transform', `translate(${m.l},0)`)
-      .call(
-        axisLeft(y)
-          .ticks(4)
-          .tickSize(0)
-          .tickPadding(6)
-          .tickFormat((v) => (v ? nf(v) : '')),
-      )
-      .call((g) => g.select('.domain').remove());
-    svg
-      .append('text')
+      .select('.unit')
       .attr('x', m.l - 6)
       .attr('y', m.t - 4)
-      .attr('text-anchor', 'end')
-      .attr('fill', css('--muted'))
-      .attr('font-size', 9)
-      .text('km');
+      .attr('fill', muted);
+
+    // axes follow the bars, except on a new level where the scale means something else.
+    // Set at once, their ticks must be stopped too: d3-axis runs its transitions on them.
+    const axis = (sel) => {
+      if (!fresh && !still) return move(sel);
+      sel.selectAll('*').interrupt();
+      return sel.interrupt();
+    };
+    axis(svg.select('.grid').attr('transform', `translate(${m.l},0)`)).call(
+      axisLeft(y)
+        .ticks(4)
+        .tickSize(-(W - m.l - m.r))
+        .tickFormat(''),
+    );
+    axis(svg.select('.axis.y').attr('transform', `translate(${m.l},0)`)).call(
+      axisLeft(y)
+        .ticks(4)
+        .tickSize(0)
+        .tickPadding(6)
+        .tickFormat((v) => (v ? nf(v) : '')),
+    );
     // labels: one in `every` when they don't all fit (~28 px for a day, ~34 px for a year or a month)
     const every = Math.ceil(bins.length / Math.max(1, Math.floor((W - m.l) / (s.level === 'day' ? 28 : 34))));
     svg
-      .append('g')
-      .attr('class', 'axis')
+      .select('.axis.x')
       .attr('transform', `translate(0,${H - m.b})`)
       .call(
         axisBottom(x)
           .tickSize(0)
           .tickPadding(6)
           .tickFormat((_, i) => (i % every === 0 ? bins[i].label : '')),
-      )
-      .call((g) => g.select('.domain').remove());
+      );
 
-    const bw = x.bandwidth();
-    const g = svg.append('g');
-    g.selectAll('rect.bar')
-      .data(bins.filter((b) => b.km > 0))
-      .join('rect')
-      .attr('class', 'bar')
+    const bw = x.bandwidth(),
+      base = y(0);
+    const data = bins.filter((b) => b.km > 0);
+    // the bars of the previous level fade away under the new ones
+    if (fresh) {
+      svg.selectAll('.vals > *').interrupt().remove();
+      const old = svg.selectAll('rect.bar').interrupt().attr('class', 'old');
+      (still ? old : old.transition().duration(140).style('opacity', 0)).remove();
+    }
+    // stagger: the whole wave lasts 300 ms at most, and waits for the card when the drawer opens
+    const gap = fresh ? Math.min(28, 300 / data.length) : 0,
+      wait = first ? 140 : 0;
+    const later = (t) => (still ? t : t.delay((b, i) => wait + i * gap));
+
+    const bars = svg
+      .select('.bars')
+      .selectAll('rect.bar')
+      .data(data, (b) => b.key)
+      .join(
+        (enter) =>
+          enter
+            .append('rect')
+            .attr('class', 'bar')
+            .attr('x', (b) => x(b.key))
+            .attr('width', bw)
+            .attr('y', base)
+            .attr('height', 0),
+        (update) => update,
+        (exit) => move(exit).attr('y', base).attr('height', 0).remove(),
+      )
+      .attr('rx', Math.min(4, bw / 2))
+      .attr('fill', 'url(#vol-grad)');
+    later(move(bars))
       .attr('x', (b) => x(b.key))
       .attr('width', bw)
-      .attr('rx', Math.min(4, bw / 2))
-      .attr('y', H - m.b)
-      .attr('height', 0)
-      .attr('fill', shade(app.settings.accent, '--g2'))
-      .transition()
-      .duration(450)
-      .ease(easeCubicOut)
-      .delay((b, i) => i * 12)
       .attr('y', (b) => y(b.km))
-      .attr('height', (b) => Math.max(1, y(0) - y(b.km)));
-    // value above the bars when there is room
+      .attr('height', (b) => Math.max(1, base - y(b.km)));
+
+    // value above the bars when there is room: it rides its bar and counts up with it
     const small = s.level === 'day';
-    if (bw > (small ? 11 : 22)) {
-      g.selectAll('text.v')
-        .data(bins.filter((b) => b.km > 0))
-        .join('text')
-        .attr('class', 'v')
-        .attr('x', (b) => x(b.key) + bw / 2)
-        .attr('y', (b) => y(b.km) - 4)
-        .attr('text-anchor', 'middle')
-        .attr('fill', css('--muted'))
-        .attr('font-size', small ? 9 : 10)
-        .text((b) => (small ? nf(b.km, b.km < 10 ? 1 : 0) : nf(b.km)));
-    }
+    const fmt = (v) => (small ? nf(v, v < 10 ? 1 : 0) : nf(v));
+    const vals = svg
+      .select('.vals')
+      .selectAll('text.v')
+      .data(bw > (small ? 11 : 22) ? data : [], (b) => b.key)
+      .join((enter) =>
+        enter
+          .append('text')
+          .attr('class', 'v')
+          .attr('text-anchor', 'middle')
+          .attr('x', (b) => x(b.key) + bw / 2)
+          .attr('y', base - 4)
+          .attr('opacity', 0)
+          .property('_km', 0),
+      )
+      .attr('fill', muted)
+      .attr('font-size', small ? 9 : 10);
+    const tv = later(move(vals))
+      .attr('x', (b) => x(b.key) + bw / 2)
+      .attr('y', (b) => y(b.km) - 4)
+      .attr('opacity', 1);
+    if (still) tv.property('_km', (b) => b.km).text((b) => fmt(b.km));
+    else
+      tv.tween('text', function (b) {
+        const km = interpolateNumber(this._km, b.km);
+        return (t) => (this.textContent = fmt((this._km = km(t))));
+      });
+
     // full-height click areas (even for short bars)
-    g.selectAll('rect.hit')
-      .data(bins)
+    svg
+      .select('.hits')
+      .selectAll('rect.hit')
+      .data(bins, (b) => b.key)
       .join('rect')
       .attr('class', 'hit')
       .attr('x', (b) => x(b.key) - (x.step() * x.paddingInner()) / 2)
@@ -193,7 +273,7 @@
   }
 </script>
 
-<article class="card volume">
+<article class="card volume rise" style="--d: 40ms">
   <div class="card-h">
     <h3>{titles[sc.level]}</h3>
     <span class="hint">{sc.level === 'day' ? 'Click a day to see the run' : 'Click a bar to drill down'}</span
@@ -225,6 +305,10 @@
     top: 0;
     left: 0;
     overflow: visible;
+  }
+  /* axis lines: only the labels are shown */
+  .chart :global(.axis .domain) {
+    display: none;
   }
   .crumbs {
     display: flex;

@@ -7,7 +7,8 @@
   import Gauge from './Gauge.svelte';
 
   const s = app.settings;
-  const pct = (x) => Math.round(100 * x) + '%';
+  const first = 260, // the gauges fill one after the other, once their card is in
+    gap = 90;
 
   // 1. Goal: monthly (yearly goal / 12) if a month is selected, otherwise yearly
   const goal = $derived.by(() => {
@@ -44,28 +45,25 @@
     const share = gpsKm ? newKm / gpsKm : 0;
     return {
       value: share,
-      label: (share < 0.1 && share > 0 ? nf(100 * share, 1) : Math.round(100 * share)) + '%',
+      // below 10 %, one decimal (decided on the final value, so the format is stable while counting)
+      format: share < 0.1 && share > 0 ? (x) => nf(100 * x, 1) + '%' : undefined,
       caption: `${nf(newKm, newKm < 10 ? 1 : 0)} km of new paths`,
     };
   });
 </script>
 
-<article class="card goals">
+<article class="card goals rise" style="--d: 100ms">
   <div class="card-h"><h3>Goals</h3></div>
   <div class="gauges">
-    <Gauge value={goal.value} label={pct(goal.value)} title={goal.title} caption={goal.caption} />
-    <Gauge
-      value={consistency.value}
-      label={pct(consistency.value)}
-      title="Consistency"
-      caption={consistency.caption}
-    />
+    <Gauge value={goal.value} title={goal.title} caption={goal.caption} delay={first} />
+    <Gauge value={consistency.value} title="Consistency" caption={consistency.caption} delay={first + gap} />
     <!-- click: shows / hides these paths on the map -->
     <Gauge
       value={exploration.value}
-      label={exploration.label}
+      format={exploration.format}
       title="Exploration"
       caption={exploration.caption}
+      delay={first + 2 * gap}
       on={s.explore}
       onclick={() => (s.explore = !s.explore)}
       hint={s.explore ? 'Hide new paths on the map' : 'Show these new paths on the map'}

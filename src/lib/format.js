@@ -1,8 +1,13 @@
 // Formatting and date helpers. Dates are handled as YYYYMMDD integers (e.g. 20240306).
 import { LOCALE } from './config.js';
 
+// One formatter per number of decimals: animated numbers are formatted at every frame
+const formats = [];
 export const nf = (v, digits = 0) =>
-  v.toLocaleString(LOCALE, { maximumFractionDigits: digits, minimumFractionDigits: digits });
+  (formats[digits] ??= new Intl.NumberFormat(LOCALE, {
+    maximumFractionDigits: digits,
+    minimumFractionDigits: digits,
+  })).format(v);
 // "1 run", "3 runs", "2 activities"
 export const plural = (n, word) => `${nf(n)} ${word}${n > 1 ? 's' : ''}`.replace('activitys', 'activities');
 
