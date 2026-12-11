@@ -2,6 +2,7 @@
   // Settings popup: non-modal, the map stays visible and updates live
   import { app } from '../lib/app.svelte.js';
   import { sheet } from '../lib/sheet.js';
+  import { pop, springOut } from '../lib/motion.svelte.js';
   import { BASES, COLOR_GROUP, DEFAULT_COLORS, DEFAULT_ACCENT } from '../lib/config.js';
   import { plural } from '../lib/format.js';
   import { RunData } from '../lib/data.js';
@@ -51,6 +52,8 @@
   role="dialog"
   aria-label="Display settings"
   use:sheet={{ onDown: () => (app.panel = null), onTap: () => (app.panel = null) }}
+  in:pop|global={{ scale: 0.6, fade: false, easing: springOut }}
+  out:pop|global={{ duration: 160, scale: 0.6 }}
 >
   <div class="grabber" aria-hidden="true"></div>
   <h2><span>Settings</span><IconButton label="Close" onclick={() => (app.panel = null)}>✕</IconButton></h2>

@@ -2,6 +2,7 @@
   // Import dialog: files, folders or archives, read in the browser (nothing is uploaded)
   import { app } from '../lib/app.svelte.js';
   import { sheet } from '../lib/sheet.js';
+  import { pop, springOut } from '../lib/motion.svelte.js';
   import { SPORTS } from '../lib/config.js';
   import { nf, plural } from '../lib/format.js';
   import { RunData } from '../lib/data.js';
@@ -139,6 +140,8 @@
     role="dialog"
     aria-label="Import runs"
     use:sheet={{ onDown: () => (app.panel = null), onTap: () => (app.panel = null) }}
+    in:pop|global={{ scale: 0.6, fade: false, easing: springOut }}
+    out:pop|global={{ duration: 160, scale: 0.6 }}
   >
     <div class="grabber" aria-hidden="true"></div>
     <h2><span>Your runs</span><IconButton label="Close" onclick={() => (app.panel = null)}>✕</IconButton></h2>

@@ -2,6 +2,7 @@
   // Stats drawer: volume + calendar on the left, goals + records on the right
   import { app } from '../../lib/app.svelte.js';
   import { sheet } from '../../lib/sheet.js';
+  import { pop, springOut } from '../../lib/motion.svelte.js';
   import { fmtD, monthName } from '../../lib/format.js';
   import { scopeOf } from '../../lib/period.js';
   import { hideTip } from '../../lib/tooltip.svelte.js';
@@ -13,6 +14,9 @@
 
   // Closing the drawer (S key) while hovering a chart would leave its tooltip behind
   $effect(() => hideTip);
+
+  // The drawer slides in from below the screen's bottom edge, and leaves the same way
+  const below = (node) => node.offsetHeight + 24;
 
   // Context chips: the period (removable when narrowed) and the place
   const period = $derived.by(() => {
@@ -36,6 +40,8 @@
     onDown: () => (app.settings.stats = false),
     onTap: () => (app.settings.stats = false),
   }}
+  in:pop|global={{ duration: 420, y: below, scale: 1, fade: false, easing: springOut }}
+  out:pop|global={{ duration: 220, y: below, scale: 1, fade: false }}
 >
   <div class="grabber" aria-hidden="true"></div>
   <header>
