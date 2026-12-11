@@ -89,7 +89,7 @@ class AppState {
 
   // ---- UI ----
   busy = $state(null); // full-screen message while (re)building the data
-  panel = $state(null); // open popup: 'settings' | 'data' | null
+  panel = $state(null); // open popup: 'welcome' | 'settings' | 'data' | null
   highlighted = $state.raw(null); // run outlined on the map
   toast = $state(null);
 

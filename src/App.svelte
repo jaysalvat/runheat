@@ -5,6 +5,7 @@
   import MapView from './components/MapView.svelte';
   import Panel from './components/Panel.svelte';
   import Settings from './components/Settings.svelte';
+  import Welcome from './components/Welcome.svelte';
   import ImportDialog from './components/ImportDialog.svelte';
   import StatsDrawer from './components/stats/StatsDrawer.svelte';
   import ChartTip from './components/stats/ChartTip.svelte';
@@ -12,7 +13,10 @@
   import HoverTip from './components/HoverTip.svelte';
 
   onMount(() => {
-    app.load();
+    // the welcome popup, until the first import (and unless the import dialog opened for lack of runs)
+    app.load().then(() => {
+      if (!app.info.own && !app.panel) app.panel = 'welcome';
+    });
   });
 
   // Interface colour → CSS variables on the page
@@ -25,6 +29,7 @@
 
 <MapView />
 <Panel />
+{#if app.panel === 'welcome'}<Welcome />{/if}
 {#if app.panel === 'settings'}<Settings />{/if}
 <ImportDialog />
 {#if app.settings.stats && app.runs.length}<StatsDrawer />{/if}

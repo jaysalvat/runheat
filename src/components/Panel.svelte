@@ -9,6 +9,7 @@
   import Upload from './icons/Upload.svelte';
   import Chart from './icons/Chart.svelte';
   import Gear from './icons/Gear.svelte';
+  import Info from './icons/Info.svelte';
   import Toggle from './ui/Toggle.svelte';
   import Segmented from './ui/Segmented.svelte';
   import SportIcon from './ui/SportIcon.svelte';
@@ -96,6 +97,9 @@
       >My runs{#if app.info.demo}<span class="demo">Demo</span>{/if}</span
     >
     <span class="actions">
+      <IconButton label="About RunHeat" on={app.panel === 'welcome'} onclick={() => togglePanel('welcome')}
+        ><Info /></IconButton
+      >
       <IconButton
         label="Import runs"
         accent={app.info.demo || !app.runs.length}

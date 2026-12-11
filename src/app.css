@@ -105,6 +105,10 @@ body {
     z-index: 4;
     animation: sheet-in 0.25s ease-out;
   }
+  /* popups (welcome, settings, import) open over the stats drawer */
+  body .floating.popup.sheet:not(#panel) {
+    z-index: 6;
+  }
   /* the top of a sheet (grabber + title row) stays in place while its content scrolls */
   .sheet > .grabber,
   .sheet > .grabber + * {
