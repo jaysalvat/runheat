@@ -332,7 +332,7 @@
     background: var(--chip);
   }
   .crumbs .cur {
-    color: var(--g3);
+    color: var(--accent);
     font-weight: 600;
     padding: 1px 4px;
     text-transform: capitalize;
