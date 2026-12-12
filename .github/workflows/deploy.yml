@@ -41,6 +41,7 @@ jobs:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
           # The welcome popup's video (src/lib/promo.js): a repository variable, nothing set, no video
           VITE_PROMO_VIDEO: ${{ vars.VITE_PROMO_VIDEO }}
+          VITE_PROMO_VIDEO_VERTICAL: ${{ vars.VITE_PROMO_VIDEO_VERTICAL }}
 
       - uses: actions/upload-pages-artifact@v3
         with:
