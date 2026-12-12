@@ -3,6 +3,7 @@
   // A modal <dialog> (focus kept inside, Esc closes); the video is only fetched once opened.
   // AV1 for the browsers that read it (a third lighter), H.264 otherwise.
   import { cubicOut } from 'svelte/easing';
+  import { promo } from '../lib/promo.js';
   import { reduced, springOut } from '../lib/motion.svelte.js';
   import IconButton from './ui/IconButton.svelte';
 
@@ -11,7 +12,6 @@
   // svelte-ignore state_referenced_locally
   const origin = from;
 
-  const BASE = import.meta.env.BASE_URL + 'video/';
   const AV1 = 'video/mp4; codecs="av01.0.08M.08, mp4a.40.2"';
 
   // The frame starts on the button (same centre, its width) and lands in its place
@@ -64,9 +64,9 @@
     in:morph|global={{ duration: 560, easing: springOut }}
     out:morph|global={{ duration: 280, easing: cubicOut }}
   >
-    <video controls autoplay playsinline poster="{BASE}runheat.jpg">
-      <source src="{BASE}runheat.av1.mp4" type={AV1} />
-      <source src="{BASE}runheat.mp4" type="video/mp4" />
+    <video controls autoplay playsinline poster={promo.picture}>
+      <source src={promo.av1} type={AV1} />
+      <source src={promo.h264} type="video/mp4" />
     </video>
     <span class="close"><IconButton label="Close the video" onclick={onclose}>✕</IconButton></span>
   </div>

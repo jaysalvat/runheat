@@ -39,6 +39,8 @@ jobs:
       - run: npm run build
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
+          # The welcome popup's video (src/lib/promo.js): a repository variable, nothing set, no video
+          VITE_PROMO_VIDEO: ${{ vars.VITE_PROMO_VIDEO }}
 
       - uses: actions/upload-pages-artifact@v3
         with:
