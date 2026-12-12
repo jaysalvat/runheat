@@ -118,6 +118,11 @@ have to live in the repository, either in the environment or in a git-ignored `.
 SITE_URL=https://example.com/ npm run build
 ```
 
+The welcome popup can show a presentation video, which isn't in the repository: give the address of its `.mp4`
+the same way, as `VITE_PROMO_VIDEO` (on GitHub, a repository variable). An `.av1.mp4` and a `.jpg` (its picture)
+sit beside it under the same name. `VITE_PROMO_VIDEO_VERTICAL`, optional, is the 9:16 version played on phones.
+Without them, the popup simply has no video.
+
 ## Credits
 
 - Basemaps: [CARTO](https://carto.com/basemaps) (Dark Matter, Voyager) with data ©
